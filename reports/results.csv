@@ -1,0 +1,14 @@
+experiment,base_model,method,wer,cer,evaluation_seconds,training_steps,status
+baseline,openai/whisper-tiny,none,0.07917,0.03389,179.90,0,completed
+experiment_1,openai/whisper-tiny,lora,0.095679,0.035417,193.75,300,completed
+experiment_2,openai/whisper-tiny,ia3,0.0887345679,0.0332594873,163.36,300,completed
+experiment_3,openai/whisper-tiny,bitfit,0.0808642,0.03395,180.06,30,completed
+experiment_4,openai/whisper-tiny,fft,0.0813272,0.0325402,163.73,20,completed
+experiment_5,openai/whisper-tiny,prefix,,,,0,failed_incompatible
+experiment_6,openai/whisper-tiny,adapter,,,,0,unavailable_in_peft
+experiment_7,openai/whisper-tiny,qlora,,,,0,unavailable_no_cuda
+experiment_8,openai/whisper-tiny,cpt,,,,0,not_applicable_current_data
+experiment_9,openai/whisper-tiny,dpo,,,,0,not_applicable_no_preference_data
+experiment_10,openai/whisper-tiny,orpo,,,,0,not_applicable_no_preference_data
+experiment_11,openai/whisper-tiny,rlhf,,,,0,not_applicable_no_preference_or_reward_data
+experiment_12,openai/whisper-tiny,grpo,,,,0,not_applicable_no_reward_setup
