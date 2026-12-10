@@ -1,29 +1,84 @@
 
 import sys
 import time
+import os
+import json
 
 import torch
 import jiwer
+
 from datasets import load_from_disk
 from transformers import (
     WhisperProcessor,
     WhisperForConditionalGeneration,
 )
 from transformers.models.whisper.english_normalizer import BasicTextNormalizer
+from peft import PeftModel
 
 
-def evaluate(model, processor, split="data/test", batch_size=8):
+BASE_MODEL = "openai/whisper-tiny"
+TEST_DATA = "data/test"
+BATCH_SIZE = 8
+
+
+def load_model(model_path):
+    processor_path = BASE_MODEL
+
+    processor = WhisperProcessor.from_pretrained(processor_path)
+
+    if model_path == BASE_MODEL:
+        print("Loading baseline Whisper model.")
+        model = WhisperForConditionalGeneration.from_pretrained(BASE_MODEL)
+        return model, processor
+
+    adapter_config_path = os.path.join(model_path, "adapter_config.json")
+
+    if os.path.isfile(adapter_config_path):
+        with open(adapter_config_path, "r", encoding="utf-8") as f:
+            adapter_config = json.load(f)
+
+        print("Detected PEFT adapter:", adapter_config.get("peft_type"))
+
+        base_model_name = adapter_config.get(
+            "base_model_name_or_path",
+            BASE_MODEL,
+        )
+
+        base_model = WhisperForConditionalGeneration.from_pretrained(
+            base_model_name
+        )
+
+        model = PeftModel.from_pretrained(
+            base_model,
+            model_path,
+        )
+
+        return model, processor
+
+    print("Loading full fine-tuned model.")
+
+    model = WhisperForConditionalGeneration.from_pretrained(
+        model_path
+    )
+
+    processor = WhisperProcessor.from_pretrained(model_path)
+
+    return model, processor
+
+
+def evaluate(model, processor, split=TEST_DATA, batch_size=BATCH_SIZE):
     normalizer = BasicTextNormalizer()
     dataset = load_from_disk(split)
 
     model.eval()
+
     references = []
     predictions = []
 
     start_time = time.time()
 
     for i in range(0, len(dataset), batch_size):
-        batch = dataset[i : i + batch_size]
+        batch = dataset[i:i + batch_size]
 
         inputs = processor.feature_extractor(
             batch["audio"],
@@ -32,18 +87,19 @@ def evaluate(model, processor, split="data/test", batch_size=8):
             return_attention_mask=True,
         )
 
-        input_features = inputs.input_features
-        attention_mask = inputs.attention_mask
-
         with torch.no_grad():
             generated_ids = model.generate(
-                input_features=input_features,
-                attention_mask=attention_mask,
+                input_features=inputs.input_features,
+                attention_mask=inputs.attention_mask,
+                language="en",
+                task="transcribe",
+                max_new_tokens=225,
             )
 
         batch_predictions = processor.batch_decode(
             generated_ids,
             skip_special_tokens=True,
+            clean_up_tokenization_spaces=False,
         )
 
         predictions.extend(
@@ -54,37 +110,24 @@ def evaluate(model, processor, split="data/test", batch_size=8):
             normalizer(text) for text in batch["text"]
         )
 
-    evaluation_time = time.time() - start_time
+    elapsed = time.time() - start_time
 
     return {
         "wer": jiwer.wer(references, predictions),
         "cer": jiwer.cer(references, predictions),
-        "sec": evaluation_time,
+        "sec": elapsed,
     }
 
 
 if __name__ == "__main__":
-    model_name = (
+    model_path = (
         sys.argv[1]
         if len(sys.argv) > 1
-        else "openai/whisper-tiny"
+        else BASE_MODEL
     )
 
-    processor = WhisperProcessor.from_pretrained(model_name)
+    model, processor = load_model(model_path)
 
-    model = WhisperForConditionalGeneration.from_pretrained(
-        model_name
-    )
-
-    model.generation_config.language = "en"
-    model.generation_config.task = "transcribe"
-    model.generation_config.max_length = 225
-
-    results = evaluate(
-        model=model,
-        processor=processor,
-        split="data/test",
-        batch_size=8,
-    )
+    results = evaluate(model, processor)
 
     print(results)
