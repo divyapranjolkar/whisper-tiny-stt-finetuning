@@ -4,7 +4,7 @@ A hands-on Speech-to-Text (STT) fine-tuning project using **OpenAI Whisper Tiny*
 
 ## Project Objectives
 
-- Understand and experiment with different LLM fine-tuning approaches for speech recognition.
+- Understand and experiment with different fine-tuning approaches for speech recognition.
 - Compare Parameter-Efficient Fine-Tuning (PEFT) with Full Fine-Tuning.
 - Evaluate transcription quality using Word Error Rate (WER) and Character Error Rate (CER).
 - Build a simple application to test speech transcription.
@@ -58,6 +58,8 @@ The following results are taken from `reports/results.csv`.
 
 These results are specific to the dataset subset, configurations, and training steps used. They do not establish that one technique is universally better than another.
 
+Evaluation times are the originally recorded experiment results. Standalone re-evaluation can produce different runtimes depending on system conditions. The IA3 adapter was separately re-evaluated after correcting the adapter-loading logic; its WER and CER matched the recorded results.
+
 ## Tech Stack
 
 - Python
@@ -103,13 +105,13 @@ git clone https://github.com/divyapranjolkar/whisper-tiny-stt-finetuning.git
 cd whisper-tiny-stt-finetuning
 ```
 
-Create and activate a virtual environment:
+Create a virtual environment:
 
 ```bash
 python -m venv .venv
 ```
 
-Windows PowerShell:
+Activate it in Windows PowerShell:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -123,33 +125,62 @@ pip install -r requirements.txt
 
 ## Run the Project
 
-**1. Prepare the dataset**
+### 1. Prepare the dataset
 
-```bash
+```powershell
 python src/data.py
 ```
 
-**2. Run fine-tuning**
+### 2. Run fine-tuning
 
 Example using LoRA:
 
-```bash
+```powershell
 python src/train.py lora
 ```
 
 Other supported method arguments:
 
-`fft`, `ia3`, `bitfit`, `prefix`
+`fft`, `lora`, `ia3`, `bitfit`, `prefix`
 
-**3. Evaluate**
+### 3. Evaluate models
 
-```bash
+Evaluate the baseline model:
+
+```powershell
 python src/eval.py
 ```
 
-**4. Launch the Streamlit application**
+Evaluate fine-tuned models and adapters:
 
-```bash
+```powershell
+# LoRA adapter
+python src/eval.py outputs/lora/final
+
+# IA3 adapter
+python src/eval.py outputs/ia3/final
+
+# BitFit full model
+python src/eval.py outputs/bitfit/final
+
+# Full Fine-Tuning model
+python src/eval.py outputs/fft/final
+```
+
+The evaluation script supports both PEFT adapters and full fine-tuned models.
+
+- PEFT adapters such as LoRA and IA3 are detected through `adapter_config.json` and loaded with their corresponding base model.
+- Full fine-tuned models such as BitFit and FFT are loaded directly.
+
+Evaluation reports:
+
+- Word Error Rate (WER)
+- Character Error Rate (CER)
+- Evaluation time in seconds
+
+### 4. Launch the Streamlit application
+
+```powershell
 streamlit run app.py
 ```
 
@@ -158,10 +189,12 @@ The application accepts audio input and generates a transcription using the save
 ## Hardware and Limitations
 
 - Experiments were performed on a CPU-only local environment.
+- The system used an Intel Core i5 12th Generation processor with 8 GB RAM.
 - CUDA was unavailable.
-- QLoRA could not be tested because it required CUDA in this setup.
+- QLoRA could not be tested because CUDA was unavailable in this setup.
 - Some techniques were incompatible with the installed library setup or required data that was not available.
-- Results are based on a relatively small LibriSpeech subset and limited training steps.
+- Experiments used a limited dataset subset and restricted training steps due to local hardware constraints.
+- Results are based on a relatively small LibriSpeech subset and should not be treated as general benchmarks.
 
 ## Key Learnings
 
@@ -170,6 +203,7 @@ The application accepts audio input and generates a transcription using the save
 - Hardware constraints influence which fine-tuning techniques can be tested.
 - Baseline evaluation is important for measuring actual improvements.
 - Different fine-tuning methods involve trade-offs in trainable parameters, computation, and performance.
+- Adapter-based models require the correct loading procedure during evaluation.
 
 ## Author
 
